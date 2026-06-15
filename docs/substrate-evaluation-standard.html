@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Substrate — The Evaluation Standard (Probe + Corpus) · zeb</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #222F30;
+    --lime: #CEF79F;
+    --text: #E7E8E1;
+    --bg-light: #2a393a;
+    --bg-lighter: #324445;
+    --lime-dim: rgba(206,247,159,0.10);
+    --lime-mid: rgba(206,247,159,0.22);
+    --text-muted: rgba(231,232,225,0.55);
+    --border: rgba(206,247,159,0.15);
+    --orange: #FF9B57;
+    --orange-dim: rgba(255,155,87,0.10);
+    --orange-border: rgba(255,155,87,0.22);
+    --blue: #7DD3FC;
+    --blue-dim: rgba(125,211,252,0.10);
+    --blue-border: rgba(125,211,252,0.22);
+    --gold: #FCD34D;
+    --gold-dim: rgba(252,211,77,0.10);
+    --gold-border: rgba(252,211,77,0.22);
+    --rose: #FDA4AF;
+    --rose-dim: rgba(253,164,175,0.10);
+    --rose-border: rgba(253,164,175,0.22);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body { background: var(--bg); color: var(--text); font-family: 'Instrument Sans', sans-serif; font-size: 16px; line-height: 1.6; overflow-x: hidden; }
+
+  /* NAV */
+  nav { position: fixed; top: 0; left: 0; right: 0; z-index: 100; display: flex; align-items: center; justify-content: space-between; padding: 0 48px; height: 80px; background: rgba(34,47,48,0.94); backdrop-filter: blur(14px); border-bottom: 1px solid var(--border); }
+  .nav-logo { display: flex; flex-direction: column; gap: 3px; text-decoration: none; }
+  .nav-logo-title { font-family: 'DM Mono', monospace; font-size: 14px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--lime); }
+  .nav-logo-sub { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: var(--text-muted); text-transform: uppercase; }
+  .nav-links { display: flex; gap: 24px; list-style: none; align-items: center; }
+  .nav-links a { font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); text-decoration: none; transition: color 0.2s; }
+  .nav-links a:hover, .nav-links a.active { color: var(--lime); }
+  .nav-badge { font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 0.06em; padding: 2px 8px; background: var(--lime-dim); color: var(--lime); border: 1px solid var(--border); text-transform: uppercase; }
+
+  /* HERO */
+  .page-hero { padding: 160px 48px 80px; position: relative; overflow: hidden; border-bottom: 1px solid var(--border); }
+  .grid-bg { position: absolute; inset: 0; background-image: linear-gradient(rgba(206,247,159,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(206,247,159,0.03) 1px, transparent 1px); background-size: 60px 60px; pointer-events: none; }
+  .hero-glow { position: absolute; top: -200px; right: -100px; width: 700px; height: 700px; background: radial-gradient(circle, rgba(206,247,159,0.05) 0%, transparent 65%); pointer-events: none; }
+  .hero-glow-2 { position: absolute; bottom: -100px; left: -100px; width: 500px; height: 500px; background: radial-gradient(circle, rgba(125,211,252,0.04) 0%, transparent 65%); pointer-events: none; }
+  .breadcrumb { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 32px; opacity: 0; animation: fadeUp 0.6s ease forwards 0.1s; }
+  .page-eyebrow { font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--lime); margin-bottom: 24px; display: flex; align-items: center; gap: 12px; opacity: 0; animation: fadeUp 0.6s ease forwards 0.2s; }
+  .page-eyebrow::before { content: ''; display: block; width: 32px; height: 1px; background: var(--lime); }
+  .page-title { font-family: 'DM Serif Display', serif; font-size: clamp(44px, 5.5vw, 78px); line-height: 1.0; letter-spacing: -0.02em; margin-bottom: 24px; opacity: 0; animation: fadeUp 0.6s ease forwards 0.3s; }
+  .page-title em { font-style: italic; color: var(--lime); }
+  .page-intro { font-size: 18px; line-height: 1.75; color: var(--text-muted); max-width: 820px; opacity: 0; animation: fadeUp 0.6s ease forwards 0.4s; }
+  .page-intro strong { color: var(--text); }
+  .hero-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 32px; opacity: 0; animation: fadeUp 0.6s ease forwards 0.5s; }
+  .hero-chip { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; padding: 7px 14px; border: 1px solid var(--border); color: var(--lime); background: var(--lime-dim); }
+  .hero-chip span { color: var(--text-muted); }
+
+  /* SECTION NAV */
+  .section-nav { position: sticky; top: 80px; z-index: 50; background: var(--bg-light); border-bottom: 1px solid var(--border); padding: 0 48px; display: flex; gap: 0; overflow-x: auto; }
+  .section-nav a { font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); text-decoration: none; padding: 18px 18px; border-bottom: 2px solid transparent; transition: all 0.2s; white-space: nowrap; }
+  .section-nav a:hover { color: var(--lime); }
+  .section-nav a.active { color: var(--lime); border-bottom-color: var(--lime); }
+
+  /* BODY */
+  .page-body { max-width: 1200px; margin: 0 auto; padding: 72px 48px 96px; }
+  .page-section { margin-bottom: 80px; padding-bottom: 80px; border-bottom: 1px solid var(--border); scroll-margin-top: 140px; }
+  .page-section:last-of-type { border-bottom: none; margin-bottom: 0; }
+  .section-tag { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--lime); margin-bottom: 16px; display: flex; align-items: center; gap: 10px; }
+  .section-tag::before { content: ''; display: block; width: 16px; height: 1px; background: var(--lime); }
+  .section-title { font-family: 'DM Serif Display', serif; font-size: clamp(28px, 3.5vw, 44px); line-height: 1.1; letter-spacing: -0.02em; margin-bottom: 20px; }
+  .section-title em { font-style: italic; color: var(--lime); }
+  .section-body { font-size: 16px; line-height: 1.8; color: var(--text-muted); max-width: 820px; margin-bottom: 32px; }
+  .section-body strong { color: var(--text); }
+  .section-body code { font-family: 'DM Mono', monospace; font-size: 13px; background: var(--bg-lighter); color: var(--lime); padding: 1px 6px; border-radius: 2px; }
+
+  .kicker { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--lime); margin: 40px 0 18px; display: flex; align-items: center; gap: 10px; }
+  .kicker::before { content: ''; display: block; width: 16px; height: 1px; background: var(--lime); }
+
+  /* STATS */
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; background: var(--border); border: 1px solid var(--border); margin-bottom: 32px; }
+  .stat-cell { background: var(--bg-light); padding: 28px 24px; }
+  .stat-num { font-family: 'DM Serif Display', serif; font-size: 34px; color: var(--lime); line-height: 1; margin-bottom: 8px; }
+  .stat-label { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); line-height: 1.5; }
+
+  /* CALLOUT */
+  .callout { padding: 24px 28px; border-left: 3px solid var(--lime); background: var(--lime-dim); margin-bottom: 32px; }
+  .callout p { font-size: 15px; color: var(--text-muted); line-height: 1.75; }
+  .callout p strong { color: var(--text); }
+  .callout p + p { margin-top: 12px; }
+  .callout-label { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--lime); margin-bottom: 10px; }
+  .callout-orange { border-left-color: var(--orange); background: var(--orange-dim); }
+  .callout-orange .callout-label { color: var(--orange); }
+  .callout-blue { border-left-color: var(--blue); background: var(--blue-dim); }
+  .callout-blue .callout-label { color: var(--blue); }
+  .callout-rose { border-left-color: var(--rose); background: var(--rose-dim); }
+  .callout-rose .callout-label { color: var(--rose); }
+
+  .thesis-callout { padding: 28px 32px; border-left: 3px solid var(--lime); background: var(--lime-dim); margin-bottom: 40px; }
+  .thesis-callout p { font-family: 'DM Serif Display', serif; font-style: italic; font-size: 21px; line-height: 1.5; color: var(--text); }
+
+  /* FLOW DIAGRAM */
+  .flow-wrap { border: 1px solid var(--border); background: var(--bg-light); padding: 36px 28px; margin-bottom: 32px; position: relative; overflow: hidden; }
+  .flow-wrap .grid-bg { opacity: 0.5; }
+  .flow-rail { display: flex; align-items: stretch; gap: 0; position: relative; z-index: 2; }
+  .flow-stage { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .flow-arrow { display: flex; align-items: center; justify-content: center; padding: 0 6px; color: var(--lime); font-family: 'DM Mono', monospace; font-size: 20px; opacity: 0.5; }
+  .flow-node { border: 1px solid var(--border); background: var(--bg); padding: 16px 14px; height: 100%; display: flex; flex-direction: column; gap: 8px; transition: border-color 0.2s, background 0.2s; }
+  .flow-node:hover { border-color: rgba(206,247,159,0.4); background: var(--bg-lighter); }
+  .flow-node.accent-lime { border-top: 3px solid var(--lime); }
+  .flow-node.accent-orange { border-top: 3px solid var(--orange); }
+  .flow-node.accent-blue { border-top: 3px solid var(--blue); }
+  .flow-node.accent-gold { border-top: 3px solid var(--gold); }
+  .flow-node.accent-rose { border-top: 3px solid var(--rose); }
+  .flow-stage-label { font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px; text-align: center; }
+  .flow-node-name { font-size: 14px; font-weight: 600; color: var(--text); line-height: 1.25; }
+  .flow-node-tech { font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 0.05em; color: var(--lime); }
+  .flow-node-desc { font-size: 11.5px; color: var(--text-muted); line-height: 1.5; }
+  @media (max-width: 900px) {
+    .flow-rail { flex-direction: column; gap: 8px; }
+    .flow-arrow { transform: rotate(90deg); padding: 4px 0; }
+  }
+
+  /* CODE BLOCK */
+  .code-block { border: 1px solid var(--border); background: #1b2526; margin-bottom: 32px; overflow: hidden; }
+  .code-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px; background: var(--bg-lighter); border-bottom: 1px solid var(--border); }
+  .code-head .fname { font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.06em; color: var(--lime); }
+  .code-head .ftag { font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); }
+  .code-block pre { padding: 20px 22px; overflow-x: auto; }
+  .code-block code { font-family: 'DM Mono', monospace; font-size: 12.5px; line-height: 1.75; color: var(--text); white-space: pre; }
+  .code-block .c-key { color: var(--lime); }
+  .code-block .c-str { color: var(--gold); }
+  .code-block .c-com { color: var(--text-muted); font-style: italic; }
+  .code-block .c-num { color: var(--orange); }
+  .code-block .c-punc { color: var(--text-muted); }
+
+  /* CARD GRID */
+  .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 32px; }
+  .card { border: 1px solid var(--border); background: var(--bg-light); padding: 24px; transition: border-color 0.2s, transform 0.2s; }
+  .card:hover { border-color: rgba(206,247,159,0.4); transform: translateY(-2px); }
+  .card.accent-lime { border-top: 3px solid var(--lime); }
+  .card.accent-orange { border-top: 3px solid var(--orange); }
+  .card.accent-blue { border-top: 3px solid var(--blue); }
+  .card.accent-gold { border-top: 3px solid var(--gold); }
+  .card.accent-rose { border-top: 3px solid var(--rose); }
+  .card-eyebrow { font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 10px; }
+  .card-title { font-family: 'DM Serif Display', serif; font-size: 21px; line-height: 1.2; margin-bottom: 12px; color: var(--text); }
+  .card-body { font-size: 13.5px; line-height: 1.65; color: var(--text-muted); }
+  .card-body strong { color: var(--text); }
+  .card-body code { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--lime); }
+
+  /* TABLE */
+  .spec-table { width: 100%; border-collapse: collapse; margin-bottom: 32px; font-size: 13.5px; }
+  .spec-table th { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--lime); text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--lime-mid); }
+  .spec-table td { padding: 13px 16px; border-bottom: 1px solid var(--border); color: var(--text-muted); vertical-align: top; line-height: 1.6; }
+  .spec-table td:first-child { color: var(--text); font-family: 'DM Mono', monospace; font-size: 12px; white-space: nowrap; }
+  .spec-table tr:hover td { background: var(--lime-dim); }
+  .spec-table code { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--lime); }
+  .pill { display: inline-block; font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 9px; border-radius: 2px; }
+  .pill-lime { background: var(--lime-dim); color: var(--lime); border: 1px solid var(--border); }
+  .pill-orange { background: var(--orange-dim); color: var(--orange); border: 1px solid var(--orange-border); }
+  .pill-blue { background: var(--blue-dim); color: var(--blue); border: 1px solid var(--blue-border); }
+  .pill-rose { background: var(--rose-dim); color: var(--rose); border: 1px solid var(--rose-border); }
+
+  /* DETERMINISM LADDER */
+  .ladder { display: flex; flex-direction: column; gap: 3px; margin-bottom: 32px; border: 1px solid var(--border); }
+  .ladder-row { display: grid; grid-template-columns: 200px 1fr; background: var(--bg-light); padding: 18px 22px; gap: 18px; align-items: baseline; border-left: 3px solid transparent; }
+  .ladder-row.l1 { border-left-color: var(--lime); }
+  .ladder-row.l2 { border-left-color: var(--gold); }
+  .ladder-row.l3 { border-left-color: var(--orange); }
+  .ladder-row.l4 { border-left-color: var(--rose); }
+  .ladder-name { font-family: 'DM Mono', monospace; font-size: 13px; color: var(--text); font-weight: 500; }
+  .ladder-name span { display: block; font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); margin-top: 4px; }
+  .ladder-desc { font-size: 13.5px; color: var(--text-muted); line-height: 1.6; }
+  .ladder-desc strong { color: var(--text); }
+
+  /* PHASE / TIMELINE */
+  .phases { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); gap: 3px; background: var(--border); border: 1px solid var(--border); margin-bottom: 32px; }
+  .phase { background: var(--bg-light); padding: 24px; }
+  .phase-num { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--lime); margin-bottom: 12px; letter-spacing: 0.1em; }
+  .phase-title { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 10px; }
+  .phase-body { font-size: 12.5px; line-height: 1.6; color: var(--text-muted); }
+
+  ul.clean { list-style: none; margin-bottom: 24px; }
+  ul.clean li { position: relative; padding-left: 24px; margin-bottom: 14px; font-size: 14.5px; line-height: 1.7; color: var(--text-muted); max-width: 800px; }
+  ul.clean li::before { content: '→'; position: absolute; left: 0; color: var(--lime); font-family: 'DM Mono', monospace; }
+  ul.clean li strong { color: var(--text); }
+  ul.clean li code { font-family: 'DM Mono', monospace; font-size: 12.5px; color: var(--lime); }
+
+  /* LAYER TAGS — standard vs substrate adapter */
+  .layer-tag { display: inline-flex; align-items: center; gap: 7px; font-family: 'DM Mono', monospace; font-size: 9.5px; letter-spacing: 0.12em; text-transform: uppercase; padding: 4px 11px; border-radius: 2px; margin-bottom: 18px; }
+  .layer-tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; }
+  .layer-standard { background: var(--lime-dim); color: var(--lime); border: 1px solid var(--border); }
+  .layer-standard::before { background: var(--lime); }
+  .layer-adapter { background: var(--orange-dim); color: var(--orange); border: 1px solid var(--orange-border); }
+  .layer-adapter::before { background: var(--orange); }
+
+  /* an adapter-scoped block — orange left rail, dotted, visually "this is our binding, not the spec" */
+  .adapter-block { border: 1px dashed var(--orange-border); border-left: 3px solid var(--orange); background: var(--orange-dim); padding: 28px 30px; margin-bottom: 32px; }
+  .adapter-block > .layer-tag { margin-top: 0; }
+  .adapter-block h3 { font-family: 'DM Serif Display', serif; font-size: 22px; color: var(--text); margin-bottom: 14px; line-height: 1.2; }
+  .adapter-block p { font-size: 14px; line-height: 1.7; color: var(--text-muted); margin-bottom: 14px; max-width: 820px; }
+  .adapter-block p:last-child { margin-bottom: 0; }
+  .adapter-block strong { color: var(--text); }
+  .adapter-block code { font-family: 'DM Mono', monospace; font-size: 12.5px; color: var(--orange); }
+
+  /* split rail: standard on left, adapter on right */
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-bottom: 32px; background: var(--border); border: 1px solid var(--border); }
+  .split > div { padding: 26px 28px; }
+  .split-standard { background: var(--bg-light); border-top: 3px solid var(--lime); }
+  .split-adapter { background: var(--bg-light); border-top: 3px solid var(--orange); }
+  .split h4 { font-size: 15px; color: var(--text); margin: 8px 0 12px; font-weight: 600; }
+  .split p { font-size: 13px; line-height: 1.65; color: var(--text-muted); margin-bottom: 10px; }
+  .split p:last-child { margin-bottom: 0; }
+  .split code { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--lime); }
+  .split-adapter code { color: var(--orange); }
+  @media (max-width: 760px) { .split { grid-template-columns: 1fr; } }
+
+  footer { border-top: 1px solid var(--border); padding: 48px; text-align: center; }
+  footer p { font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: var(--text-muted); }
+
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+
+  @media (max-width: 720px) {
+    nav { padding: 0 24px; } .nav-links { display: none; }
+    .page-hero { padding: 120px 24px 56px; }
+    .section-nav { padding: 0 24px; }
+    .page-body { padding: 48px 24px 72px; }
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+    .ladder-row { grid-template-columns: 1fr; gap: 8px; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="#top">
+    <span class="nav-logo-title">Substrate</span>
+    <span class="nav-logo-sub">Evaluation Standard</span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="#why">Why</a></li>
+    <li><a href="#concept">Probe + Corpus</a></li>
+    <li><a href="#contract">The Contract</a></li>
+    <li><a href="#determinism">Determinism</a></li>
+    <li><a href="#registry">Registry</a></li>
+    <li><a href="#optimizer">Optimizer</a></li>
+  </ul>
+  <span class="nav-badge">Open Standard · v0.1</span>
+</nav>
+
+<div class="page-hero" id="top">
+  <div class="grid-bg"></div>
+  <div class="hero-glow"></div>
+  <div class="hero-glow-2"></div>
+  <div class="breadcrumb">Substrate / Define &amp; Design / Evaluation Standard</div>
+  <div class="page-eyebrow">Open Standard Proposal</div>
+  <h1 class="page-title">Evaluation as a<br><em>first-class primitive.</em></h1>
+  <p class="page-intro">
+    A skill says <strong>how to do</strong> a task. There is no equally-versatile, <strong>portable</strong> object that says <strong>how to tell whether it was done well</strong>. This proposes one — the <strong>Probe</strong>: an evaluation skill that ends in a structured verdict, paired with a <strong>Corpus</strong> of task instances. The goal is an <strong>open standard</strong> anyone can author against, so the community's probes are shared — not a lock-in where everyone re-builds their own.
+  </p>
+  <div class="callout callout-blue" style="margin-top:32px; max-width:860px;">
+    <div class="callout-label">How to read this document</div>
+    <p>Two layers, tagged throughout. <strong style="color:var(--lime)">● STANDARD</strong> is the portable, host-agnostic contract — it says nothing about who runs a probe, what triggers it, or where verdicts go. <strong style="color:var(--orange)">● SUBSTRATE ADAPTER</strong> is <em>one</em> host's binding — how our variants attach probes and where we persist verdicts. The adapter is illustrative; the standard is the deliverable.</p>
+  </div>
+  <div class="hero-chips">
+    <span class="hero-chip">Probe <span>· the metric</span></span>
+    <span class="hero-chip">Corpus <span>· the dataset</span></span>
+    <span class="hero-chip">Verdict <span>· the contract</span></span>
+    <span class="hero-chip">Host <span>· runs &amp; persists</span></span>
+  </div>
+</div>
+
+<div class="section-nav">
+  <a href="#why">01 · Why this exists</a>
+  <a href="#concept">02 · Probe + Corpus</a>
+  <a href="#contract">03 · The verdict contract</a>
+  <a href="#determinism">04 · Repeatability</a>
+  <a href="#registry">05 · Packaging &amp; hosting</a>
+  <a href="#lifecycle">06 · Run lifecycle</a>
+  <a href="#optimizer">07 · Optimizer + wiring</a>
+</div>
+
+<div class="page-body">
+
+  <!-- ================= 01 WHY ================= -->
+  <section class="page-section" id="why">
+    <div class="section-tag">01 · The Gap</div>
+    <h2 class="section-title">Evaluation is the <em>load-bearing</em> primitive — and right now it's implicit.</h2>
+    <p class="section-body">
+      The roadmap already commits to an <strong>Optimization Variant</strong> and the registry already lists an <code>evaluator/</code> variant. But look closely at what the optimizer is described as consuming: session logs, hops, token counts, execution time. That is <strong>process telemetry</strong> — it can tell you a run got <em>cheaper</em>. It cannot tell you the run was <em>right</em>.
+    </p>
+    <p class="section-body">
+      The thing that tells you a run was right — that the migrated table has the same row counts, that the front-end actually clicked through, that the generated answer matches a reference — has no first-class home today. It's buried inside whichever variant happened to check it, in whatever ad-hoc shape that variant chose. You cannot address it, version it, reuse it, or hand it to an optimizer as an objective function.
+    </p>
+
+    <div class="thesis-callout">
+      <p>An optimizer is only as good as the metric it climbs. Substrate has a rich notion of <em>how to act</em> and almost no portable notion of <em>how to score</em>. This spec closes that asymmetry.</p>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-cell"><div class="stat-num">1</div><div class="stat-label">new contract — the verdict schema. Everything else is a skill.</div></div>
+      <div class="stat-cell"><div class="stat-num">2</div><div class="stat-label">objects, kept separate — the Probe (metric) and the Corpus (data)</div></div>
+      <div class="stat-cell"><div class="stat-num">4</div><div class="stat-label">fields in the verdict — score, verdict, rationale, evidence. Nothing more.</div></div>
+      <div class="stat-cell"><div class="stat-num">0</div><div class="stat-label">loss of skill versatility — a Probe <em>is</em> a skill</div></div>
+    </div>
+
+    <div class="callout callout-orange">
+      <div class="callout-label">The temptation to resist</div>
+      <p>The instinct is to invent a <strong>parallel open standard</strong> sitting next to skills, with its own format and rules. Don't. A sibling standard fragments the ecosystem, duplicates progressive-disclosure machinery, and forces an artificial wall between "things that act" and "things that evaluate" — when in reality an evaluation <em>is</em> an action that happens to end in a judgment.</p>
+    </div>
+  </section>
+
+  <!-- ================= 02 CONCEPT ================= -->
+  <section class="page-section" id="concept">
+    <div class="section-tag">02 · The Proposal</div>
+    <span class="layer-tag layer-standard">Standard</span>
+    <h2 class="section-title">A <em>Probe</em> is a skill with a verdict contract. A <em>Corpus</em> is the data it runs against.</h2>
+    <p class="section-body">
+      Keep everything that makes skills powerful — markdown instructions, progressive disclosure, arbitrary scripts, any methodology under the sun. Add exactly one rule: <strong>a Probe must terminate by emitting a structured Verdict.</strong> That single constraint is what makes an evaluation addressable and optimizable without taking away a shred of versatility.
+    </p>
+
+    <div class="callout">
+      <div class="callout-label">A Probe is a pure function — it scores, it never produces</div>
+      <p>The most important decoupling for portability: a Probe does <strong>not</strong> run an agent, a variant, or a task. It receives an output that <em>already exists</em> and returns a judgment.</p>
+      <p style="font-family:'DM Mono',monospace; font-size:14px; color:var(--lime); margin-top:14px; background:var(--bg-lighter); padding:14px 18px; border-radius:2px;">probe( task, output, reference? ) → Verdict</p>
+      <p style="margin-top:14px;">Whether that <code>output</code> came from a Substrate variant, a human, a CI job, or a shell script is none of the probe's business. Because a probe never produces the thing it scores, it's trivially portable: the host supplies the inputs, the probe returns a verdict. <strong>No execution model leaks into the standard.</strong></p>
+    </div>
+
+    <div class="card-grid">
+      <div class="card accent-lime">
+        <div class="card-eyebrow">Object A · the metric</div>
+        <div class="card-title">Probe</div>
+        <div class="card-body">
+          A skill subtype. Given a <strong>task</strong> and the <strong>output</strong> a variant produced, it runs whatever methodology fits — and ends in a Verdict. A Probe is <em>reusable across many tasks</em>: one "row-count parity" probe scores every migration.
+        </div>
+      </div>
+      <div class="card accent-blue">
+        <div class="card-eyebrow">Object B · the data</div>
+        <div class="card-title">Corpus</div>
+        <div class="card-body">
+          A versioned set of <strong>task instances</strong> — inputs, and optionally a gold/reference answer. The corpus is what the optimizer iterates over. One corpus can be scored by many probes; one probe can score many corpora. Strictly separate from the Probe.
+        </div>
+      </div>
+      <div class="card accent-gold">
+        <div class="card-eyebrow">Object C · the contract</div>
+        <div class="card-title">Verdict</div>
+        <div class="card-body">
+          The one new thing. A schema: <code>score</code>, <code>verdict</code>, <code>rationale</code>, <code>evidence</code>, <code>determinism</code>. Every Probe, no matter its internal methodology, exits through this shape. This is the universal handle the optimizer grips.
+        </div>
+      </div>
+    </div>
+
+    <div class="callout callout-blue">
+      <div class="callout-label">Why split Probe from Corpus</div>
+      <p>This is exactly how DSPy separates <strong>metric</strong> from <strong>trainset</strong>, and the separation is what makes optimization tractable. Conflating them — one "evaluation corpus" object — means you re-author the scoring logic every time the dataset changes, and you can't swap metrics to test a hypothesis. Two objects, one responsibility each.</p>
+    </div>
+
+    <div class="kicker">The two evaluative shapes a Probe wraps</div>
+    <p class="section-body">
+      Underneath every probe, regardless of domain, there are only two operations. The spec names them so probes self-describe:
+    </p>
+    <div class="card-grid">
+      <div class="card accent-rose">
+        <div class="card-eyebrow">mode: validate</div>
+        <div class="card-title">Direct validation</div>
+        <div class="card-body">
+          Judge an output against a rule or spec with no second artifact. <em>"Does the generated SQL run without error and return non-empty?" "Did Playwright reach the confirmation screen?"</em>
+        </div>
+      </div>
+      <div class="card accent-rose">
+        <div class="card-eyebrow">mode: compare</div>
+        <div class="card-title">Comparison</div>
+        <div class="card-body">
+          Judge an output against a reference artifact. <em>"Do target row-counts &amp; checksums match source?" "Does this answer match the gold answer in the corpus?"</em>
+        </div>
+      </div>
+    </div>
+
+    <div class="kicker">What a Corpus actually is</div>
+    <span class="layer-tag layer-standard">Standard</span>
+    <p class="section-body">
+      A Corpus is two things: a <strong>manifest</strong> naming the probe(s) that score it by default, and a flat set of <strong>case files</strong> — one per task instance. A case carries just <code>id</code>, the <code>task</code> (the input), and — only for <code>compare</code> probes — an optional <code>reference</code>. Cases are plain JSON so any host or language can read them; the manifest is YAML for human authoring. No required fields beyond those.
+    </p>
+
+    <div class="code-block">
+      <div class="code-head"><span class="fname">corpus.yaml</span><span class="ftag">the manifest</span></div>
+<pre><code><span class="c-key">name:</span> <span class="c-str">migrations</span>
+<span class="c-key">version:</span> <span class="c-str">v1.4.0</span>
+
+<span class="c-com"># the probe(s) the corpus author recommends. a host MAY override.</span>
+<span class="c-key">probes:</span>
+  - <span class="c-str">migration-rowcount-parity@^2.0.0</span>
+
+<span class="c-key">cases:</span> <span class="c-str">cases/*.json</span></code></pre>
+    </div>
+
+    <div class="code-block">
+      <div class="code-head"><span class="fname">cases/case-014.json</span><span class="ftag">one task instance</span></div>
+<pre><code><span class="c-punc">{</span>
+  <span class="c-key">"id"</span><span class="c-punc">:</span> <span class="c-str">"case-014"</span><span class="c-punc">,</span>
+  <span class="c-key">"task"</span><span class="c-punc">:</span> <span class="c-punc">{</span>
+    <span class="c-key">"spec"</span><span class="c-punc">:</span> <span class="c-str">"migrate ORDERS, CUSTOMERS, LINE_ITEMS to warehouse"</span><span class="c-punc">,</span>
+    <span class="c-key">"source"</span><span class="c-punc">:</span> <span class="c-str">"conn://legacy-oracle"</span><span class="c-punc">,</span>
+    <span class="c-key">"target"</span><span class="c-punc">:</span> <span class="c-str">"conn://snowflake-wh"</span>
+  <span class="c-punc">}</span><span class="c-punc">,</span>
+  <span class="c-com">// reference is OPTIONAL — only mode: compare needs it. its</span>
+  <span class="c-com">// shape is whatever the probe expects: a frozen gold value,</span>
+  <span class="c-com">// or a pointer to derive truth live. the standard doesn't care.</span>
+  <span class="c-key">"reference"</span><span class="c-punc">:</span> <span class="c-str">"conn://legacy-oracle"</span>
+<span class="c-punc">}</span></code></pre>
+    </div>
+
+    <div class="callout callout-rose">
+      <div class="callout-label">The Corpus declares probes; the Host decides whether to run them</div>
+      <p>Notice the chain of responsibility. The <strong>corpus author</strong> recommends probes in <code>corpus.yaml</code>. The <strong>probe author</strong> defines the methodology. But <strong>nothing here says when, or by whom, a probe runs</strong> — a corpus + probe is inert data and behavior until a host picks them up. That gap is deliberate: it's exactly where Substrate (or any other host) plugs in.</p>
+    </div>
+  </section>
+
+  <!-- ================= 03 CONTRACT ================= -->
+  <section class="page-section" id="contract">
+    <div class="section-tag">03 · The Contract</div>
+    <span class="layer-tag layer-standard">Standard</span>
+    <h2 class="section-title">One schema. Every probe exits through it.</h2>
+    <p class="section-body">
+      A Probe is authored like any skill — a <code>PROBE.md</code> with <code>name</code>, <code>description</code>, progressive disclosure, and scripts. The <code>description</code> is the load-bearing part: it's what an agent reads at the disclosure boundary to decide <em>when</em> to reach for this probe, exactly as a skill's description works. The only additions beyond the skill format are a <code>mode</code> (validate or compare) and the requirement that the final output validates against the Verdict schema. Below: the manifest, then a concrete probe, then the verdict it emits.
+    </p>
+
+    <div class="code-block">
+      <div class="code-head"><span class="fname">PROBE.md</span><span class="ftag">frontmatter</span></div>
+<pre><code><span class="c-com">---</span>
+<span class="c-key">name:</span> <span class="c-str">migration-rowcount-parity</span>
+<span class="c-key">description:</span> <span class="c-str">"Score a completed migration by comparing target</span>
+  <span class="c-str">row counts & checksums against the source. Use after a</span>
+  <span class="c-str">pipeline run, when you need to confirm data parity."</span>
+<span class="c-key">mode:</span> compare                     <span class="c-com"># validate | compare</span>
+<span class="c-key">scripts:</span>
+  - <span class="c-str">scripts/diff_rowcounts.py</span>
+  - <span class="c-str">scripts/checksum_tables.sql</span>
+<span class="c-com">---</span>
+
+<span class="c-com"># Migration Row-Count Parity</span>
+
+Compare every table in the target against the source after a
+pipeline run. You are given the task, the produced output, and
+a reference (the source). Read `scripts/` only when you reach
+the diffing step. Terminate by emitting a Verdict.
+...</code></pre>
+    </div>
+
+    <div class="code-block">
+      <div class="code-head"><span class="fname">verdict@v1</span><span class="ftag">the one new schema</span></div>
+<pre><code><span class="c-punc">{</span>
+  <span class="c-key">"score"</span><span class="c-punc">:</span>     <span class="c-num">0.94</span><span class="c-punc">,</span>                <span class="c-com"># normalized 0..1</span>
+  <span class="c-key">"verdict"</span><span class="c-punc">:</span>   <span class="c-str">"partial"</span><span class="c-punc">,</span>            <span class="c-com"># pass | fail | partial</span>
+  <span class="c-key">"rationale"</span><span class="c-punc">:</span> <span class="c-str">"31/33 tables match exactly; ORDERS off"</span><span class="c-punc">,</span>
+  <span class="c-key">"evidence"</span><span class="c-punc">:</span> <span class="c-punc">[</span>                        <span class="c-com"># whatever backs the score; free-form</span>
+    <span class="c-punc">{</span> <span class="c-key">"table"</span><span class="c-punc">:</span> <span class="c-str">"ORDERS"</span><span class="c-punc">,</span> <span class="c-key">"src"</span><span class="c-punc">:</span> <span class="c-num">10402</span><span class="c-punc">,</span> <span class="c-key">"tgt"</span><span class="c-punc">:</span> <span class="c-num">10388</span> <span class="c-punc">}</span>
+  <span class="c-punc">]</span>
+<span class="c-punc">}</span></code></pre>
+    </div>
+
+    <div class="callout">
+      <div class="callout-label">Four fields. That's the whole contract.</div>
+      <p><strong>score</strong> gives an optimizer a gradient. <strong>verdict</strong> gives humans &amp; gates a yes/no. <strong>rationale</strong> is what a reflective optimizer reads to decide <em>what</em> to change. <strong>evidence</strong> is free-form and makes a score auditable. Nothing else is required — no <code>mode</code> (the probe already knows it), no <code>cost</code> (host telemetry), no provenance (the host stamps which probe/case produced it when it persists). The probe author types four keys.</p>
+    </div>
+
+    <div class="callout callout-blue">
+      <div class="callout-label">A Verdict is emitted, not stored — persistence is a host concern</div>
+      <p>The standard's responsibility ends the instant the probe <strong>emits</strong> a <code>verdict@v1</code> — to stdout, as a return value, as a tool result. By default a verdict is <strong>ephemeral</strong>. The standard deliberately does <em>not</em> mandate a database, a file path, or an event bus, because the moment it does, it stops being portable: a CI script, a notebook, and a cloud agent all persist differently, and most one-off runs shouldn't persist at all.</p>
+      <p>What a host does with the emitted verdict — drop it, gate a build on it, or write it to a run-history store — is up to that host. Substrate's choice is shown in §05a, clearly fenced as adapter, not standard.</p>
+    </div>
+  </section>
+
+  <!-- ================= 04 DETERMINISM ================= -->
+  <section class="page-section" id="determinism">
+    <div class="section-tag">04 · Honesty About Trust</div>
+    <span class="layer-tag layer-adapter">Host concern · not a probe field</span>
+    <h2 class="section-title">Not every score is repeatable. <em>The host observes that — the author doesn't declare it.</em></h2>
+    <p class="section-body">
+      A row-count diff is exact. "Did the UI look right" judged by a model is not. An optimizer that treats both as equally trustworthy chases noise — so it has to know how repeatable a probe is. <strong>But that's not something the probe author should have to type.</strong> We deliberately cut a <code>determinism</code> field from the contract: it failed the bare-bones test, asked authors to reason about their own statistics, and an optimizer can just <em>measure</em> it — run the probe twice, observe the variance. This spectrum is the mental model, not schema.
+    </p>
+
+    <div class="ladder">
+      <div class="ladder-row l1">
+        <div class="ladder-name">deterministic <span>exact · 1 sample</span></div>
+        <div class="ladder-desc">Same inputs → same score, always. Row counts, checksums, exit codes, schema diffs, exact-match. <strong>The optimizer can trust a single run.</strong></div>
+      </div>
+      <div class="ladder-row l2">
+        <div class="ladder-name">programmatic-fuzzy <span>bounded · few samples</span></div>
+        <div class="ladder-desc">Algorithmic but tolerance-based: numeric within ε, set overlap (F1/Jaccard), structural similarity, a passing test suite with flaky edges. <strong>Stable enough to trust with light repetition.</strong></div>
+      </div>
+      <div class="ladder-row l3">
+        <div class="ladder-name">model-judged <span>variance · sample &amp; average</span></div>
+        <div class="ladder-desc">An LLM judges quality against a rubric — "is this answer faithful, is this UX coherent." Real signal, real variance. <strong>The optimizer must sample N times and aggregate; treat single scores as soft.</strong></div>
+      </div>
+      <div class="ladder-row l4">
+        <div class="ladder-name">human-anchored <span>ground truth · sparse</span></div>
+        <div class="ladder-desc">A human verdict, captured once and stored in the corpus as gold. Scarce and authoritative — used to <strong>calibrate</strong> the model-judged probes, not to run in the hot loop.</div>
+      </div>
+    </div>
+
+    <div class="callout callout-rose">
+      <div class="callout-label">Why it's a host concern, not a contract field</div>
+      <p>A host's optimizer benefits from knowing where on this spectrum a probe sits — to decide sampling cadence and how much to trust a delta. But it can <strong>discover</strong> that empirically, and a host may even cache its observation. Baking it into the contract would force every probe author — including community contributors — to self-classify their statistical behavior just to publish. That's exactly the kind of non-essential, implicit surface we're keeping out. The probe stays four-field; the host stays smart.</p>
+    </div>
+  </section>
+
+  <!-- ================= 05 REGISTRY ================= -->
+  <section class="page-section" id="registry">
+    <div class="section-tag">05 · Distribution &amp; Hosting</div>
+    <span class="layer-tag layer-standard">Standard</span>
+    <h2 class="section-title">The standard says how a Probe is <em>packaged</em>. Not where it lives.</h2>
+    <p class="section-body">
+      For probes to be shared across the community, the standard only fixes what makes a probe <strong>self-contained and portable</strong> — so it can be dropped into any host, registry, or git repo and still work. That's a short list:
+    </p>
+    <ul class="clean">
+      <li>A probe is a <strong>directory</strong> containing <code>PROBE.md</code> plus any <code>scripts/</code> it references — no external state, no host imports.</li>
+      <li>It is identified by <code>name@semver</code> and carries a <code>description</code> — the one line an agent reads to know when to reach for it. There's only one contract, so a probe doesn't restate it — it emits a verdict because it's a probe.</li>
+      <li>A corpus is a <code>corpus.yaml</code> manifest plus a folder of JSON cases — equally self-contained, equally portable.</li>
+      <li><strong>That's the entire packaging spec.</strong> How a host stores, versions, or distributes these (npm-style registry, git submodule, S3, a shared community index) is out of scope — deliberately, so no host's storage model is privileged.</li>
+    </ul>
+
+    <div class="callout callout-blue">
+      <div class="callout-label">The shared-corpus payoff</div>
+      <p>Because a probe + corpus carry no host coupling, a row-count-parity probe authored by one team runs unchanged in anyone else's pipeline. The standard's job is to make that drop-in true; a <strong>community index</strong> of probes &amp; corpora becomes possible precisely because none of them reference where they live.</p>
+    </div>
+
+    <div class="kicker" id="adapter">§05a — How Substrate hosts this</div>
+    <div class="adapter-block">
+      <span class="layer-tag layer-adapter">Substrate Adapter</span>
+      <h3>Everything below is one host's binding — illustrative, not part of the standard.</h3>
+      <p>Substrate stores portable probes &amp; corpora in the registry it already has, attaches them to variants in the variant config, and persists emitted verdicts into a <code>benchmarks/</code> store. Another host would make entirely different choices here, and that's fine.</p>
+    </div>
+
+    <div class="code-block">
+      <div class="code-head"><span class="fname">substrate-variant-registry/</span><span class="ftag">adapter · additive only</span></div>
+<pre><code>entities/
+├── prompts/
+├── skills/
+├── scripts/
+├── tools/
+├── <span class="c-key">probes/</span>                       <span class="c-com"># NEW — evaluative skills</span>
+│   └── migration-rowcount-parity/
+│       ├── latest.txt
+│       └── v2.1.0/
+│           ├── <span class="c-key">PROBE.md</span>
+│           └── scripts/
+│               ├── diff_rowcounts.py
+│               └── checksum_tables.sql
+│
+└── <span class="c-key">corpora/</span>                      <span class="c-com"># NEW — task-instance datasets</span>
+    └── migrations/
+        ├── latest.txt
+        └── v1.4.0/
+            ├── corpus.yaml          <span class="c-com"># which probes apply, by default</span>
+            └── cases/
+                ├── case-014.json    <span class="c-com"># input (+ optional gold)</span>
+                └── case-015.json</code></pre>
+    </div>
+
+    <p class="section-body" style="margin-top:8px;">
+      Probes are skills, so they live under <code>entities/</code> beside skills and prompts, versioned by the same <code>latest.txt</code> mechanism. Corpora get a sibling folder. The <code>evaluator/</code> variant already in the registry becomes the thing that <em>runs</em> probes. All additive — no new storage system.
+    </p>
+
+    <div class="kicker">Attachment — a variant opts in, in its own config</div>
+    <p class="section-body">
+      A probe doesn't get used unless something attaches it. In Substrate, the attachment point is the <strong>variant config</strong>: a variant declares the probes it runs against and the corpus they score over. If a variant names no probes, it simply isn't evaluated — evaluation is opt-in, per variant, versioned with the variant.
+    </p>
+
+    <div class="code-block">
+      <div class="code-head"><span class="fname">variants/migration/v3.0.0.yaml</span><span class="ftag">adapter · the attachment</span></div>
+<pre><code><span class="c-key">name:</span> <span class="c-str">migration</span>
+<span class="c-key">model:</span> <span class="c-str">auto</span>
+<span class="c-key">prompt:</span> <span class="c-str">migration-prompt@latest</span>
+<span class="c-key">skills:</span>
+  - <span class="c-str">build-pipeline@^4.0.0</span>
+
+<span class="c-com"># NEW — evaluation is opt-in, declared right here on the variant.</span>
+<span class="c-com"># omit this block and the variant is simply never scored.</span>
+<span class="c-key">evaluation:</span>
+  <span class="c-key">corpus:</span> <span class="c-str">migrations@^1.4.0</span>
+  <span class="c-key">probes:</span>                         <span class="c-com"># override corpus defaults if you want</span>
+    - <span class="c-str">migration-rowcount-parity@^2.0.0</span>
+  <span class="c-key">on:</span> <span class="c-str">[optimizer, manual]</span>          <span class="c-com"># when the host may run them</span>
+  <span class="c-key">sample:</span> <span class="c-str">all</span>                     <span class="c-com"># or N for model-judged probes</span></code></pre>
+    </div>
+
+    <table class="spec-table">
+      <thead><tr><th>Element</th><th>Layer</th><th>Responsibility</th></tr></thead>
+      <tbody>
+        <tr><td>PROBE.md + scripts/</td><td><span class="pill pill-lime">standard</span></td><td>The portable metric. Self-contained skill that ends in a Verdict.</td></tr>
+        <tr><td>corpus.yaml + cases/</td><td><span class="pill pill-lime">standard</span></td><td>The portable dataset. Manifest + JSON cases, no host coupling.</td></tr>
+        <tr><td>verdict@v1</td><td><span class="pill pill-lime">standard</span></td><td>The single shared, versioned contract every probe emits.</td></tr>
+        <tr><td>entities/probes &amp; corpora/</td><td><span class="pill pill-orange">adapter</span></td><td>Where <em>Substrate</em> stores them. Another host would store differently.</td></tr>
+        <tr><td>variant <code>evaluation:</code> block</td><td><span class="pill pill-orange">adapter</span></td><td>How a Substrate variant opts in &amp; attaches a corpus + probes.</td></tr>
+        <tr><td>variants/evaluator/</td><td><span class="pill pill-orange">adapter</span></td><td>The Substrate variant that loads a probe and invokes it over cases.</td></tr>
+        <tr><td>benchmarks/ store</td><td><span class="pill pill-orange">adapter</span></td><td>Where Substrate persists emitted verdicts as run history (see §06).</td></tr>
+      </tbody>
+    </table>
+
+    <div class="callout callout-blue">
+      <div class="callout-label">Self-Editing Substrate composes in for free</div>
+      <p>Roadmap priority 5 (Self-Editing Substrate) already proposes a skill to add/edit skills. Since a Probe <em>is</em> a skill, the same self-editing capability can <strong>author and revise probes and grow corpora</strong> with zero new machinery — and because they're the portable standard format, anything Substrate authors is publishable back to the community index.</p>
+    </div>
+  </section>
+
+  <!-- ================= 06 LIFECYCLE ================= -->
+  <section class="page-section" id="lifecycle">
+    <div class="section-tag">06 · Run Lifecycle</div>
+    <span class="layer-tag layer-standard">Standard</span>
+    <h2 class="section-title">The standard's lifecycle is just three steps.</h2>
+    <p class="section-body">
+      Because a probe is a pure function, the portable lifecycle says nothing about producing the output, nothing about who triggers it, and nothing about where the verdict goes. It's the minimum: hand the probe its inputs, let it score, take the emitted verdict. <strong>Everything before "invoke" and after "emit" is the host's job.</strong>
+    </p>
+    <div class="flow-wrap">
+      <div class="grid-bg"></div>
+      <div class="flow-rail">
+        <div class="flow-stage">
+          <div class="flow-stage-label">01 · Invoke</div>
+          <div class="flow-node accent-blue">
+            <div class="flow-node-name">Host hands inputs to the probe</div>
+            <div class="flow-node-tech">TASK · OUTPUT · REFERENCE?</div>
+            <div class="flow-node-desc">The host supplies an already-produced output (+ task, + reference for compare). The probe does not create it.</div>
+          </div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-stage">
+          <div class="flow-stage-label">02 · Score</div>
+          <div class="flow-node accent-lime">
+            <div class="flow-node-name">Probe runs its methodology</div>
+            <div class="flow-node-tech">PROBE.MD · SCRIPTS</div>
+            <div class="flow-node-desc">Diff, click-through, judge — whatever fits. The host samples more if it observes the probe is noisy.</div>
+          </div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-stage">
+          <div class="flow-stage-label">03 · Emit</div>
+          <div class="flow-node accent-gold">
+            <div class="flow-node-name">Returns verdict@v1</div>
+            <div class="flow-node-tech">STDOUT · RETURN VALUE</div>
+            <div class="flow-node-desc">The verdict is emitted, then ephemeral. The standard's responsibility ends here.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <ul class="clean">
+      <li>Observed repeatability drives <strong>sampling</strong> inside step 02: an exact probe runs once; a model-judged one runs N times and aggregates before emitting — a decision the host makes, not the probe.</li>
+      <li>A corpus run is just this loop over cases — emitting one verdict per case, plus an <strong>aggregate</strong> verdict (mean score, pass-rate). Both are emitted, neither is stored by the standard.</li>
+    </ul>
+
+    <div class="kicker" id="adapter-lifecycle">§06a — How Substrate drives &amp; persists it</div>
+    <div class="split">
+      <div class="split-standard">
+        <span class="layer-tag layer-standard">Standard does</span>
+        <h4>Invoke → Score → Emit</h4>
+        <p>Hands the probe a pre-existing output. Runs the methodology. Returns a verdict and stops. No notion of an agent, a trigger, or a database.</p>
+        <p>The same three steps run identically whether the caller is Substrate, a CI job, or a notebook.</p>
+      </div>
+      <div class="split-adapter">
+        <span class="layer-tag layer-adapter">Substrate adds around it</span>
+        <h4>Produce ↺ + Persist</h4>
+        <p><strong>Before invoke:</strong> if a variant's <code>evaluation:</code> block names a corpus, the host runs that variant over each case to <em>produce</em> the output the probe will score.</p>
+        <p><strong>After emit:</strong> the host catches the verdict and writes it to <code>benchmarks/</code> as run history. A standalone probe run that no variant attached simply isn't persisted.</p>
+      </div>
+    </div>
+
+    <div class="adapter-block">
+      <span class="layer-tag layer-adapter">Substrate Adapter</span>
+      <h3>Verdicts persist into a <code>benchmarks/</code> store, beside session logs.</h3>
+      <p>The open standard can't mandate a sink — so Substrate <em>chooses</em> one. We add a <code>benchmarks/</code> area inside the same data structure that already holds variants and session logs, and land emitted verdicts there as historical runs. A score stays linkable to the exact session and hops that produced the output it scored.</p>
+      <div class="code-block" style="margin:18px 0 0; border-color:var(--orange-border);">
+        <div class="code-head" style="background:rgba(255,155,87,0.08);"><span class="fname" style="color:var(--orange);">substrate-event-registry/</span><span class="ftag">adapter · the chosen sink</span></div>
+<pre><code>{usecase_id}/{session_id}/
+├── .sessions/                <span class="c-com"># existing — JSONL agent traces</span>
+│   └── {variant}/...
+└── <span class="c-key">benchmarks/</span>               <span class="c-com"># NEW — caught verdicts, as run history</span>
+    └── {corpus}@{version}/
+        └── {run_ts}/
+            ├── aggregate.json        <span class="c-com"># mean score, pass-rate</span>
+            ├── case-014.verdict.json <span class="c-com"># the emitted verdict@v1</span>
+            └── case-015.verdict.json</code></pre>
+      </div>
+      <p style="margin-top:16px;">A different host would persist somewhere else entirely — or not at all. That's the point: the verdict's <em>shape</em> is standard; its <em>destination</em> is ours.</p>
+    </div>
+  </section>
+
+  <!-- ================= 07 OPTIMIZER ================= -->
+  <section class="page-section" id="optimizer">
+    <div class="section-tag">07 · The Payoff</div>
+    <span class="layer-tag layer-standard">Standard</span> <span class="layer-tag layer-adapter" style="margin-left:8px;">Substrate Adapter</span>
+    <h2 class="section-title">Now an optimizer has something to climb.</h2>
+    <p class="section-body">
+      The <strong style="color:var(--lime)">standard</strong> provides the objective function: a stable, addressable score with a rationale. The <strong style="color:var(--orange)">optimizer is a host capability</strong> — it's what consumes that signal. Any host could write one; below is how Substrate's would work. A <strong>DSPy</strong>-style (programmatic search) or <strong>GEPA</strong>-style (reflective, rationale-driven) optimizer treats the variant as the program under optimization and the Probe as the metric.
+    </p>
+
+    <div class="phases">
+      <div class="phase">
+        <div class="phase-num">LOOP · 01</div>
+        <div class="phase-title">Baseline</div>
+        <div class="phase-body">Run the current variant over the corpus. Probe yields a baseline aggregate score + per-case rationales.</div>
+      </div>
+      <div class="phase">
+        <div class="phase-num">LOOP · 02</div>
+        <div class="phase-title">Propose</div>
+        <div class="phase-body">Optimizer mutates the variant — prompt edits, a new skill, a context graft (GEPA reads the <code>rationale</code> field to decide <em>what</em> to change).</div>
+      </div>
+      <div class="phase">
+        <div class="phase-num">LOOP · 03</div>
+        <div class="phase-title">Re-score</div>
+        <div class="phase-body">Run the candidate over the same corpus. Probe yields a new aggregate. The optimizer samples enough to see past the probe's observed noise.</div>
+      </div>
+      <div class="phase">
+        <div class="phase-num">LOOP · 04</div>
+        <div class="phase-title">Accept / reject</div>
+        <div class="phase-body">Keep the candidate only if the score improves beyond the probe's noise floor and generality holds across the corpus — not a single case.</div>
+      </div>
+    </div>
+
+    <div class="callout callout-orange">
+      <div class="callout-label">The guardrail your roadmap already wants</div>
+      <p>The Optimization Variant explicitly warns against changes that "only work on this task" instead of staying generalizable. A <strong>corpus</strong> is precisely the mechanism that enforces that: a mutation has to lift the score <em>across the whole corpus</em>, not memorize one case. Without a corpus, "don't overfit" is a hope. With one, it's measurable.</p>
+    </div>
+
+    <div class="callout">
+      <div class="callout-label">Telemetry and correctness, finally distinct</div>
+      <p>The existing optimizer signal (hops, tokens, wall-time) becomes the <strong>cost</strong> axis; the Probe becomes the <strong>correctness</strong> axis. The optimizer can now do the only optimization that matters: reduce cost <em>while holding correctness</em>, instead of confusing "fewer hops" for "better."</p>
+    </div>
+
+    <div class="kicker">Wiring it to DSPy / GEPA — an adapter, not a native dependency</div>
+    <span class="layer-tag layer-adapter">Substrate Adapter</span>
+    <p class="section-body">
+      The standard has <strong>no native integration</strong> with any optimizer — deliberately, since binding it to one framework would break portability. Instead, a host writes a thin adapter that wraps a probe as that framework's metric. DSPy's metric signature is <code>metric(example, prediction, trace) → float</code>, which maps almost 1:1 onto <code>probe(task, output, reference?) → Verdict.score</code>. The entire integration is the glue below — under 20 lines.
+    </p>
+
+    <div class="callout callout-orange">
+      <div class="callout-label">A note on naming — JEPA vs DSPy/GEPA</div>
+      <p><strong>JEPA</strong> (Joint-Embedding Predictive Architecture) is a self-supervised <em>representation-learning</em> architecture — it doesn't consume an eval corpus and isn't the right fit here. The frameworks that optimize against a metric are <strong>DSPy</strong> (with optimizers like <code>GEPA</code>, <code>MIPROv2</code>) and <strong>GEPA</strong>, the reflective prompt-evolution algorithm. The example targets those. If you specifically meant JEPA, the wiring would look entirely different and we should talk through it separately.</p>
+    </div>
+
+    <div class="code-block">
+      <div class="code-head"><span class="fname">substrate_probe_adapter.py</span><span class="ftag">adapter · ~18 lines</span></div>
+<pre><code><span class="c-key">import</span> dspy
+<span class="c-key">from</span> substrate.probes <span class="c-key">import</span> run_probe   <span class="c-com"># host: invoke→score→emit (§06)</span>
+
+<span class="c-com"># 1. Load a corpus's cases as DSPy examples.</span>
+<span class="c-key">def</span> <span class="c-str">load_corpus</span>(path):
+    <span class="c-key">return</span> [
+        dspy.Example(task=c[<span class="c-str">"task"</span>], reference=c.get(<span class="c-str">"reference"</span>))
+            .with_inputs(<span class="c-str">"task"</span>)
+        <span class="c-key">for</span> c <span class="c-key">in</span> read_cases(path)          <span class="c-com"># the cases/*.json files</span>
+    ]
+
+<span class="c-com"># 2. Wrap a probe as a DSPy metric. THIS is the whole integration:</span>
+<span class="c-com">#    a probe's verdict.score IS the metric value.</span>
+<span class="c-key">def</span> <span class="c-str">probe_metric</span>(probe_id):
+    <span class="c-key">def</span> <span class="c-str">metric</span>(example, prediction, trace=<span class="c-key">None</span>):
+        verdict = run_probe(
+            probe_id,
+            task=example.task,
+            output=prediction,               <span class="c-com"># what the program produced</span>
+            reference=example.reference,     <span class="c-com"># None for mode: validate</span>
+        )
+        <span class="c-key">return</span> verdict[<span class="c-str">"score"</span>]            <span class="c-com"># 0..1 — that's all DSPy needs</span>
+    <span class="c-key">return</span> metric</code></pre>
+    </div>
+
+    <div class="code-block">
+      <div class="code-head"><span class="fname">optimize.py</span><span class="ftag">adapter · the GEPA loop</span></div>
+<pre><code>trainset = load_corpus(<span class="c-str">"corpora/migrations/v1.4.0"</span>)
+metric   = probe_metric(<span class="c-str">"migration-rowcount-parity@2.1.0"</span>)
+
+<span class="c-com"># `program` is the Substrate variant exposed as a dspy.Module.</span>
+<span class="c-com"># GEPA reads the probe's `rationale` via a feedback fn to decide</span>
+<span class="c-com"># WHAT to mutate — this is where the 4th verdict field earns it.</span>
+optimizer = dspy.GEPA(
+    metric=metric,
+    reflection_lm=dspy.LM(<span class="c-str">"claude-opus-4-8"</span>),
+    auto=<span class="c-str">"medium"</span>,
+)
+
+optimized = optimizer.compile(program, trainset=trainset)
+<span class="c-com"># → a better-scoring variant. Substrate persists the run's</span>
+<span class="c-com">#   verdicts to benchmarks/ (§06a); DSPy never sees that store.</span></code></pre>
+    </div>
+
+    <div class="callout callout-blue">
+      <div class="callout-label">Why this stays clean</div>
+      <p>Notice what the adapter <em>doesn't</em> do: it never reaches into the standard. It reads cases (plain JSON), calls <code>run_probe</code> (the host's invoke→score→emit), and hands DSPy a float. Swap DSPy for <code>MIPROv2</code>, a custom hill-climber, or a different framework entirely and only this file changes — the probe, the corpus, and the verdict are untouched. <strong>That's the dividend of keeping the standard host-agnostic: every optimizer is a ~20-line adapter away, and none of them are baked in.</strong></p>
+    </div>
+
+    <div class="thesis-callout">
+      <p>The bet: define a <em>portable</em> evaluative noun with one contract, split the data from the metric, keep the standard silent on who runs it and where verdicts go — and let Substrate be one host among many. A shared corpus of community probes beats a private one we maintain alone.</p>
+    </div>
+  </section>
+
+</div>
+
+<footer>
+  <p>Substrate · Evaluation Standard · Open Standard v0.1 · ● standard = portable · ● adapter = one host's binding</p>
+</footer>
+
+<script>
+  // active section in section-nav
+  const links = document.querySelectorAll('.section-nav a');
+  const sections = [...links].map(a => document.querySelector(a.getAttribute('href')));
+  const obs = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        const id = e.target.id;
+        links.forEach(l => l.classList.toggle('active', l.getAttribute('href') === '#' + id));
+      }
+    });
+  }, { rootMargin: '-45% 0px -50% 0px' });
+  sections.forEach(s => s && obs.observe(s));
+</script>
+
+</body>
+</html>

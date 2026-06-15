@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zeb/probe/spec/verdict.schema.json",
+  "title": "verdict@v1",
+  "description": "The single contract every Probe emits. Four fields, nothing more. score gives an optimizer a gradient; verdict gives humans & gates a yes/no; rationale is what a reflective optimizer reads to decide what to change; evidence is free-form and makes the score auditable.",
+  "type": "object",
+  "required": ["score", "verdict", "rationale", "evidence"],
+  "additionalProperties": false,
+  "properties": {
+    "score": {
+      "description": "Normalized quality, 0..1. The gradient an optimizer climbs.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "verdict": {
+      "description": "The human- and gate-facing yes/no/partial.",
+      "type": "string",
+      "enum": ["pass", "fail", "partial"]
+    },
+    "rationale": {
+      "description": "Why this score. What a reflective optimizer reads to decide what to change.",
+      "type": "string",
+      "minLength": 1
+    },
+    "evidence": {
+      "description": "Whatever backs the score. Free-form: an array of records, an object, a string — the standard does not constrain its shape."
+    }
+  }
+}
